@@ -1,6 +1,7 @@
 // FAO nutrient content claims, ported from the food app's helpers/Nutrients.js.
 // faoClaims.json is a snapshot of GET /api/fao-nutrient-content-claims (see provenance.json).
-// Behaviour is kept identical to the food page, so rules there and here must change together.
+// Differs from the food page in two places, where its code does not apply the rules as written:
+// protein percentage thresholds are read as numbers, and cholesterol (mg) is compared in grams.
 import claims from './faoClaims.json';
 
 const mineralNames = ['calcium', 'chloride', 'chromium', 'copper', 'iodine', 'iron', 'magnesium', 'manganese',
@@ -66,8 +67,9 @@ export function faoContentClaim(component, amount, { foodState, percentage = nul
     if (amount > value('dietary fiber', 'high').value) return 'high';
     if (amount > value('dietary fiber', 'source').value) return 'source';
   } else if (component === 'protein') {
-    if (percentage > value('protein', 'high').value) return 'high';
-    if (percentage > value('protein', 'source').value) return 'source';
+    // Percent conditions are plain strings such as '20', unlike the amount conditions.
+    if (percentage > Number(value('protein', 'high'))) return 'high';
+    if (percentage > Number(value('protein', 'source'))) return 'source';
   } else if (component === 'saturated fat') {
     if (!isNumeric(calories)) return null;
     if (amount <= value('saturated fat', 'free').value) return 'free';
@@ -75,8 +77,9 @@ export function faoContentClaim(component, amount, { foodState, percentage = nul
   } else if (component === 'cholesterol') {
     if (!isNumeric(saturatedFat) || !isNumeric(calories)) return null;
     const saturatedFatIsLow = saturatedFat <= value('saturated fat', 'low').value && saturatedFat * 9 < calories * 0.1;
-    if (amount <= value('cholesterol', 'free').value && saturatedFatIsLow) return 'free';
-    if (amount <= (foodState === 'solid' ? 0.02 : 0.01)) return 'low';
+    const grams = amount / 1000; // cholesterol is in mg; the rules are in grams
+    if (grams <= value('cholesterol', 'free').value && saturatedFatIsLow) return 'free';
+    if (grams <= value('cholesterol', 'low').value) return 'low';
   }
   return null;
 }

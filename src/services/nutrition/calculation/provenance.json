@@ -76,7 +76,7 @@
     "references.js retains row normalization and referencePercentage only; references are supplied by the scanner API service.",
     "highlights.js takes supplied references and defaults to an empty reference set instead of the food app snapshot.",
     "nutrientCheck/viewModel.js takes a ready input instead of a food, has no hidden/label-photo states, and does not report unread values as clear (scannerCopy.js).",
-    "faoClaims.js ports FAONutrientContentClaim and its helpers from Nutrients.js, taking values already scaled to 100 g or 100 mL.",
+    "faoClaims.js ports FAONutrientContentClaim and its helpers from Nutrients.js, taking values already scaled to 100 g or 100 mL. Unlike the source, protein percent thresholds are read as numbers and cholesterol is converted from mg to g.",
     "teaspoons.js ports formatTeaspoonEquivalentShort from TeaspoonEquivalents.js."
   ],
   "snapshots": [

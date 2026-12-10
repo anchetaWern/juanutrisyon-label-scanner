@@ -146,6 +146,19 @@ describe('scanned food assessment', () => {
     expect(levels(draft({ energy: '10kcal', total_fat: '0g', sugars: '0g', sodium: '1mg' }, 'Per 100 mL')))
       .toMatchObject({ energy: 'low', total_fat: 'low', sugars: 'free', sodium: 'free' })
   })
+  it('reads protein percentage thresholds and compares cholesterol in grams', () => {
+    // A 100 g serving makes each amount its own per-100 g value.
+    const level = (key: 'protein' | 'cholesterol', amount: string, heading?: string) => {
+      const input = draft({ [key]: amount }, heading)
+      input.servingSize = heading === 'Per 100 mL' ? '100 mL' : '100 g'
+      return assessNutrition(input, references()).rows.find(row => row.key === key)?.claim
+    }
+    // Daily protein is 71 g: more than 10% of it is a source, more than 20% is high.
+    expect([level('protein', '7g'), level('protein', '8g'), level('protein', '15g')]).toEqual([null, 'source', 'high'])
+    expect(level('protein', '8g', 'Per 100 mL')).toBe('high')
+    expect([level('cholesterol', '20mg'), level('cholesterol', '21mg')]).toEqual(['low', null])
+    expect([level('cholesterol', '10mg', 'Per 100 mL'), level('cholesterol', '11mg', 'Per 100 mL')]).toEqual(['low', null])
+  })
   it('integrates with existing frozen extraction without modifying the OCR or its evidence', () => {
     const ocr = fixtures.IMG_3587
     const before = JSON.stringify(ocr)

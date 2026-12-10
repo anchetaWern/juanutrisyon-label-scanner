@@ -1,6 +1,11 @@
 import type { NutritionExtraction } from './parseNutrition'
 import type { OcrResult } from '../ocr/types'
-import { calculateWarnings, classifyHighlights, normalizeNutrient, referencePercentage, type ReferenceSet } from './calculations'
+import { buildNutrientCheckView, classifyHighlights, faoContentClaim, normalizeNutrient, referencePercentage, type FoodState, type ReferenceSet } from './calculations'
+import { formatNumber } from './display'
+import { nutrientCheckInputs } from './nutrientCheckInputs'
+import { per100Factor, portionMeasure, positive, servingMeasure } from './portions'
+
+export { servingMeasure }
 
 export type LabelBasis = 'unknown' | 'serving' | '100g' | '100ml'
 export type Portion = 'source' | 'serving' | '100' | 'container' | 'custom'
@@ -60,17 +65,6 @@ export function createAssessmentDraft(extraction: NutritionExtraction, result: O
   }
 }
 
-function positive(value: string): number | null {
-  if (!/^\d+(?:\.\d+)?$/.test(value.trim())) return null
-  const number = Number(value)
-  return Number.isFinite(number) && number > 0 ? number : null
-}
-export function servingMeasure(size: string): { amount: number; unit: 'g' | 'mL' } | null {
-  const measures = [...size.matchAll(/(?:^|[\s(])(\d+(?:\.\d+)?)\s*(g|ml)\b/gi)]
-  if (measures.length !== 1) return null
-  const amount = positive(measures[0]![1]!)
-  return amount === null ? null : { amount, unit: measures[0]![2]!.toLowerCase() === 'g' ? 'g' : 'mL' }
-}
 export function portionOptions(draft: AssessmentDraft): Array<{ value: Portion; title: string; factor: number }> {
   const sourceTitle = draft.basis === 'serving' ? 'Per serving' : draft.basis === '100g' ? 'Per 100 g'
     : draft.basis === '100ml' ? 'Per 100 mL' : 'As read on label'
@@ -87,39 +81,85 @@ export function portionOptions(draft: AssessmentDraft): Array<{ value: Portion; 
   return options
 }
 
+const macroDefinitions = [
+  { key: 'carbs', name: 'total carbohydrates', label: 'Carbs' },
+  { key: 'fat', name: 'total fat', label: 'Fat' },
+  { key: 'protein', name: 'protein', label: 'Protein' },
+]
+
+// Matches the food page: shares of macro grams, whole percentages rounded down.
+function macroShare(amount: number, total: number): number {
+  const share = amount / total * 100
+  return share < 1 ? share : Math.floor(share)
+}
+
 export function assessNutrition(draft: AssessmentDraft, references: ReferenceSet | null, portion: Portion = 'source', customMultiplier = '1') {
-  const option = portionOptions(draft).find((item) => item.value === portion) ?? portionOptions(draft)[0]!
+  const options = portionOptions(draft)
+  const option = options.find((item) => item.value === portion) ?? options[0]!
   const factor = option.value === 'custom' ? positive(customMultiplier) : option.factor
   const basisKnown = draft.basis !== 'unknown'
-  const rows = draft.readings.map((reading) => {
-    const node = normalizeNutrient({ name: reading.name, amount: reading.amount, unit: reading.unit })
-    const exact = ['known', 'explicit_zero'].includes(node.state) && node.value !== null && factor !== null
-    const value = exact ? node.value! * factor! : null
+
+  // Amounts exactly as the label column states them, before any portion scaling.
+  const column = draft.readings.map((reading) => normalizeNutrient({ name: reading.name, amount: reading.amount, unit: reading.unit }))
+  const exactValue = (index: number) => ['known', 'explicit_zero'].includes(column[index]!.state) ? column[index]!.value : null
+  const columnAmount = (name: string): number | null => {
+    const matches = column.map((node, index) => ({ node, index })).filter((item) => item.node.nutrient_id === name)
+    return matches.length === 1 ? exactValue(matches[0]!.index) : null
+  }
+  const toPer100 = per100Factor(draft)
+  const per100 = (value: number | null) => value === null || toPer100 === null ? null : value * toPer100
+  const foodState: FoodState = draft.basis === '100ml' || (draft.basis === 'serving' && servingMeasure(draft.servingSize)?.unit === 'mL') ? 'liquid' : 'solid'
+
+  const rows = draft.readings.map((reading, index) => {
+    const node = column[index]!
+    const amountInColumn = exactValue(index)
+    const value = amountInColumn !== null && factor !== null ? amountInColumn * factor : null
     const safeValue = value !== null && Number.isFinite(value) ? value : null
-    const scaled = { ...node, value: safeValue, state: safeValue === null ? node.state === 'known' ? 'invalid' : node.state : node.state }
-    return { ...reading, node: scaled, value: safeValue, label: nutrientLabel(reading.name), group: nutrientGroup(reading.name),
-      percentage: basisKnown && references && safeValue !== null ? referencePercentage(scaled, references.records[node.nutrient_id]).percentage : null,
+    const scaled = { ...node, value: safeValue, state: safeValue === null && node.state === 'known' ? 'invalid' : node.state }
+    const reference = references?.records[node.nutrient_id]
+    const hundred = per100(amountInColumn)
+    const claim = hundred === null ? null : faoContentClaim(node.nutrient_id === 'calories' ? 'energy' : node.nutrient_id, hundred, {
+      foodState,
+      percentage: reference ? referencePercentage({ ...node, value: hundred }, reference).percentage : null,
+      calories: per100(columnAmount('calories')),
+      saturatedFat: per100(columnAmount('saturated fat')),
+    })
+    return { ...reading, node: scaled, value: safeValue, claim, label: nutrientLabel(reading.name), group: nutrientGroup(reading.name),
+      percentage: basisKnown && references && safeValue !== null ? referencePercentage(scaled, reference).percentage : null,
       edited: `${reading.amount}${reading.unit}` !== (reading.original ?? '') && reading.amount !== '',
     }
   })
-  const amount = (name: string): number | null => {
-    const matches = rows.filter((row) => row.node.nutrient_id === name)
-    return matches.length === 1 ? matches[0]!.value : null
+
+  // The calorie and macro card stays on one serving, as on the food page.
+  const serving = options.find((item) => item.value === 'serving') ?? options[0]!
+  const measure = portionMeasure(draft, serving.factor)
+  const servingAmount = (name: string) => {
+    const amount = columnAmount(name)
+    return amount === null ? null : amount * serving.factor
   }
-  const warningResults = calculateWarnings({
-    energyKcal: basisKnown ? amount('calories') : null,
-    totalFatG: amount('total fat'), saturatedFatG: amount('saturated fat'), totalSugarG: amount('sugar'), sodiumMg: amount('sodium'),
-  })
-  const warnings = ['totalFat', 'saturatedFat', 'sugar', 'sodium'].map(key => warningResults[key]!)
-  const highWarnings = warnings.filter((warning) => warning.status === 'high')
-  const unknownWarnings = warnings.filter((warning) => warning.status === 'unknown')
-  const macroAmounts = [{ name: 'total carbohydrates', label: 'Carbs', factor: 4, key: 'carbs' },
-    { name: 'total fat', label: 'Fat', factor: 9, key: 'fat' }, { name: 'protein', label: 'Protein', factor: 4, key: 'protein' }]
-    .map((macro) => ({ ...macro, amount: amount(macro.name), kcal: amount(macro.name) === null ? null : amount(macro.name)! * macro.factor }))
-  const completeMacros = macroAmounts.every((macro) => macro.kcal !== null && Number.isFinite(macro.kcal))
-  const macroEnergy = completeMacros ? macroAmounts.reduce((sum, macro) => sum + macro.kcal!, 0) : null
-  const highlights = basisKnown && references ? classifyHighlights(rows.map((row) => row.node), references) : null
-  return { rows, calories: amount('calories'), factor, basisKnown, portionTitle: option.value === 'custom' ? `${customMultiplier} × label amount` : option.title,
-    warnings, highWarnings, unknownWarnings, highlights, macroEnergy,
-    macros: macroAmounts.map((macro) => ({ ...macro, percentage: macroEnergy && macro.kcal !== null ? macro.kcal / macroEnergy * 100 : null })) }
+  const amounts = macroDefinitions.map((macro) => ({ ...macro, amount: servingAmount(macro.name) }))
+  const complete = amounts.every((macro) => macro.amount !== null)
+  const total = complete ? amounts.reduce((sum, macro) => sum + macro.amount!, 0) : 0
+  const fat = servingAmount('total fat')
+  const summary = {
+    calories: servingAmount('calories'),
+    caloriesFromFat: fat === null ? null : fat * 9,
+    per: measure ? `per ${formatNumber(measure.amount)} ${measure.unit}` : draft.basis === 'serving' ? 'per serving' : 'as read on label',
+    complete,
+    macros: amounts.map((macro) => ({ ...macro, percentage: total > 0 ? macroShare(macro.amount!, total) : null })),
+  }
+
+  const portionTitle = option.value === 'custom' ? `${customMultiplier} × label amount` : option.title
+  const selected = portionMeasure(draft, factor)
+  const repeatsTitle = option.value === '100' || (option.value === 'source' && draft.basis !== 'serving')
+  return {
+    rows, factor, basisKnown, summary, portionTitle,
+    portionLabel: selected && !repeatsTitle ? `${portionTitle} (${formatNumber(selected.amount)} ${selected.unit})` : portionTitle,
+    calories: rows.find((row) => row.node.nutrient_id === 'calories')?.value ?? null,
+    highlights: basisKnown && references ? classifyHighlights(rows.map((row) => row.node), references) : null,
+    nutrientCheck: buildNutrientCheckView({ input: nutrientCheckInputs(draft, column), basisKnown }),
+  }
 }
+
+export type Assessment = ReturnType<typeof assessNutrition>
+export type AssessmentRow = Assessment['rows'][number]

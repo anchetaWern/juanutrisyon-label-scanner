@@ -81,19 +81,12 @@ const progressText = computed(() => scanner.quality.isAnalyzing.value ? 'Prepari
         </div>
 
         <template v-if="assessment">
-          <div class="portion-controls">
-            <v-btn-toggle v-model="portion" mandatory color="primary" variant="outlined" density="comfortable" aria-label="Nutrition portion">
-              <v-btn v-for="option in options" :key="option.value" :value="option.value">{{ option.title }}</v-btn>
-            </v-btn-toggle>
-            <v-text-field v-if="portion === 'custom'" v-model="customMultiplier" label="Multiple of label amount" inputmode="decimal" variant="outlined" density="compact" hide-details class="custom-portion" />
-          </div>
-          <v-alert v-if="assessment.factor === null" type="warning" variant="tonal" class="mb-5">Enter a positive portion multiplier to calculate amounts.</v-alert>
           <v-alert v-if="referenceError" type="warning" variant="tonal" class="mb-5">
             {{ referenceError }}
             <v-btn variant="text" size="small" :loading="referenceLoading" @click="fetchReferences(true)">Retry daily references</v-btn>
           </v-alert>
           <p v-if="referenceLoading" role="status" class="text-body-2 text-medium-emphasis mb-4">Loading daily references…</p>
-          <AssessmentResults :assessment="assessment" :references="references" />
+          <AssessmentResults v-model:portion="portion" v-model:custom-multiplier="customMultiplier" :assessment="assessment" :references="references" :options="options" />
         </template>
       </template>
     </template>

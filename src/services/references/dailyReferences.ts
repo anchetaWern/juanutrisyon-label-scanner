@@ -44,7 +44,7 @@ export function loadDailyReferences(force = false): Promise<ReferenceSet> {
           return memory
         }
       } catch { /* Do not use an invalid cache. */ }
-      throw new Error('Daily references could not be loaded. Amounts and available PNPM results are still shown.')
+      throw new Error('Daily references could not be loaded. Amounts and the nutrient check are still shown.')
     } finally { pending = null }
   })()
   return pending

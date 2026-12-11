@@ -321,9 +321,9 @@ function confidenceLabel(confidence?: number): string {
 
 .line-number {
   align-items: center;
-  background: #e9f3ee;
+  background: var(--assessment-soft);
   border-radius: 50%;
-  color: #0b6b56;
+  color: var(--assessment-primary-text);
   display: flex;
   font-size: 0.72rem;
   font-weight: 700;

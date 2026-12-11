@@ -183,8 +183,8 @@ function progressLabel(): string {
 }
 
 .upload-well {
-  background: linear-gradient(145deg, #f4faf7, #f9f6ed);
-  border: 1px dashed #85aa9f;
+  background: linear-gradient(145deg, var(--assessment-soft), #f9f6ed);
+  border: 1px dashed var(--assessment-primary);
   border-radius: 18px;
   padding: 42px 24px;
   text-align: center;

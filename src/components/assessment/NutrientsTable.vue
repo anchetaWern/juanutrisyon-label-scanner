@@ -66,7 +66,7 @@ thead th { height: 56px; color: #8a8f93; font-weight: 700; }
 .target-value { display: block; margin-bottom: 2px; }
 .target-suffix { display: none; }
 .note { display: block; font-size: .75rem; color: var(--assessment-muted); }
-.edited { font-size: .65rem; color: var(--assessment-primary); margin-left: 7px; }
+.edited { font-size: .65rem; color: var(--assessment-primary-text); margin-left: 7px; }
 .role, .claim { font-weight: 700; }
 .claim { text-transform: capitalize; }
 .role-get-enough { background: #e8f5ec; color: #24833e; }

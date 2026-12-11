@@ -14,7 +14,8 @@ const vuetify = createVuetify({
       juanLight: {
         dark: false,
         colors: {
-          primary: '#0b6b56',
+          primary: '#598D21',
+          'primary-darken-1': '#496F1A',
           secondary: '#e78b36',
           background: '#f5f7f3',
           surface: '#ffffff',

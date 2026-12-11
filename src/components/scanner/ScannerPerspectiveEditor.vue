@@ -146,7 +146,7 @@ onBeforeUnmount(() => { controller?.abort(); clearPreview() })
 .corner-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .corner-overlay polygon { fill: rgb(48 212 165 / 10%); stroke: #40e4b2; stroke-width: 3px; vector-effect: non-scaling-stroke; }
 .corner-overlay polygon.invalid { fill: rgb(255 90 80 / 15%); stroke: #ff746e; }
-.corner-handle { position: absolute; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: #f9fff9; color: #064b3c; border: 3px solid #0b6b56; font-weight: 800; line-height: 1; cursor: grab; touch-action: none; }
+.corner-handle { position: absolute; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: #f9fff9; color: #335C08; border: 3px solid #598D21; font-weight: 800; line-height: 1; cursor: grab; touch-action: none; }
 .corner-handle:focus-visible { outline: 4px solid #ffbf47; outline-offset: 3px; }
 .corner-handle:active { cursor: grabbing; }
 .corner-handle:disabled { opacity: .65; }

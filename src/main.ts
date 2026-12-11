@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { createVuetify } from 'vuetify'
+import { inject } from '@vercel/analytics'
 import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
 import 'roboto-fontface/css/roboto/roboto-fontface.css'
@@ -29,4 +30,7 @@ const vuetify = createVuetify({
   },
 })
 
-createApp(App).use(router).use(vuetify).mount('#app')
+inject()
+
+const app = createApp(App)
+app.use(router).use(vuetify).mount('#app')

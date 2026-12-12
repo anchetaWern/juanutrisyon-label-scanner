@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import logo from '@/assets/juan-nutrisyon-logo.webp'
+import PwaUpdatePrompt from '@/components/PwaUpdatePrompt.vue'
 </script>
 
 <template>
@@ -22,5 +23,6 @@ import logo from '@/assets/juan-nutrisyon-logo.webp'
     <v-footer class="justify-center text-caption text-medium-emphasis py-5">
       Images stay in your browser during this scan.
     </v-footer>
+    <PwaUpdatePrompt />
   </v-app>
 </template>

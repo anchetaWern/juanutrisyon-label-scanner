@@ -9,7 +9,14 @@ import { useLabelAssessment } from '@/composables/useLabelAssessment'
 const { scanner, extraction, draft, portion, customMultiplier, references, referenceError, referenceLoading,
   editing, options, assessment, resetEdits, fetchReferences, selectImage, reset, enterManually } = useLabelAssessment()
 const busy = computed(() => scanner.ocrBusy.value || scanner.quality.isAnalyzing.value)
+// The engine only sends a fraction while the label reader is downloading.
+const downloadPercent = computed(() => {
+  const { state, progress } = scanner.progress.value
+  return !scanner.quality.isAnalyzing.value && state === 'initializing' && progress !== undefined && progress < 1
+    ? Math.round(progress * 100) : null
+})
 const progressText = computed(() => scanner.quality.isAnalyzing.value ? 'Preparing your photo…'
+  : downloadPercent.value !== null ? 'Downloading label reader…'
   : scanner.progress.value.state === 'initializing' ? 'Getting the label reader ready…' : 'Reading your nutrition label…')
 </script>
 
@@ -50,8 +57,11 @@ const progressText = computed(() => scanner.quality.isAnalyzing.value ? 'Prepari
       </v-alert>
 
       <section v-if="busy" class="assessment-section reading-progress" role="status" aria-live="polite">
-        <v-progress-circular indeterminate color="primary" size="40" width="3" />
-        <div><h2>{{ progressText }}</h2><p class="text-body-2 text-medium-emphasis mt-2">The first scan downloads the reader and can take a little longer.</p></div>
+        <v-progress-circular
+          :indeterminate="downloadPercent === null" :model-value="downloadPercent ?? 0" color="primary" size="40" width="3"
+          aria-label="Label reader progress"
+        />
+        <div><h2>{{ progressText }}<span v-if="downloadPercent !== null" aria-hidden="true"> {{ downloadPercent }}%</span></h2><p class="text-body-2 text-medium-emphasis mt-2">The first scan downloads the reader and can take a little longer.</p></div>
       </section>
 
       <section v-if="scanner.stage.value === 'cropping' && scanner.originalUrl.value" class="assessment-section">

@@ -4,6 +4,7 @@ const createMock = vi.hoisted(() => vi.fn())
 const predictMock = vi.hoisted(() => vi.fn())
 const disposeMock = vi.hoisted(() => vi.fn())
 
+vi.mock('./ocrAssets', () => ({ loadOcrAssets: vi.fn(async () => null), clearOcrAssets: vi.fn() }))
 vi.mock('@paddleocr/paddleocr-js', () => ({ PaddleOCR: { create: createMock } }))
 vi.mock('@/services/image/preprocessForOcr', () => ({
   PRODUCTION_PREPROCESSING_CONFIG: { id: 'grayscale-contrast-sharpen-v1' },

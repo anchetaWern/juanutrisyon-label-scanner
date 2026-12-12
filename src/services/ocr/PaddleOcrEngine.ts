@@ -1,3 +1,4 @@
+import { clearOcrAssets, loadOcrAssets, type OcrAssetUrls } from './ocrAssets'
 import type { InitializationSummary, OcrResultItem, PaddleOCR } from '@paddleocr/paddleocr-js'
 import type { NutritionLabelOcrEngine } from './NutritionLabelOcrEngine'
 import type { OcrBoundingBox, OcrLine, OcrProgress, OcrResult } from './types'
@@ -89,26 +90,56 @@ export class PaddleOcrEngine implements NutritionLabelOcrEngine {
     this.listeners.forEach((listener) => listener(progress))
   }
 
+  /** Null leaves PaddleOCR to fetch its own files, without a percentage. */
+  private async downloadAssets(): Promise<OcrAssetUrls | null> {
+    // Only the production models have a file list.
+    if (this.config.detectionModel !== PADDLE_OCR_CONFIGS.v6Tiny.detectionModel) return null
+    try {
+      return await loadOcrAssets((progress) =>
+        this.emit({ state: 'initializing', status: 'Downloading label reader', progress }))
+    } catch {
+      return null
+    }
+  }
+
   async initialize(): Promise<void> {
     if (this.instance) return
     if (this.initialization) return this.initialization
 
-    this.emit({ state: 'initializing', status: `Loading ${this.config.title} English models`, progress: 0 })
+    const loading: OcrProgress = { state: 'initializing', status: `Loading ${this.config.title} English models` }
+    this.emit(loading)
     const startedAt = performance.now()
     this.initialization = (async () => {
       try {
+        const assets = await this.downloadAssets()
+        this.emit(loading)
         const { PaddleOCR } = await import('@paddleocr/paddleocr-js')
-        this.instance = await PaddleOCR.create({
-          textDetectionModelName: this.config.detectionModel,
-          textRecognitionModelName: this.config.recognitionModel,
-          worker: true,
-          ortOptions: {
-            backend: 'wasm',
-            wasmPaths: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/',
-            numThreads: 1,
-            simd: true,
-          },
-        })
+        try {
+          this.instance = await PaddleOCR.create({
+            textDetectionModelName: this.config.detectionModel,
+            textRecognitionModelName: this.config.recognitionModel,
+            ...(assets && {
+              textDetectionModelAsset: { url: assets.detection },
+              textRecognitionModelAsset: { url: assets.recognition },
+            }),
+            worker: true,
+            ortOptions: {
+              backend: 'wasm',
+              // onnxruntime also accepts exact file URLs, though PaddleOCR only types a prefix.
+              wasmPaths: assets
+                ? ({ mjs: assets.mjs, wasm: assets.wasm } as unknown as string)
+                : 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/',
+              numThreads: 1,
+              simd: true,
+            },
+          })
+        } catch (error) {
+          // A damaged cached file would otherwise break every later attempt.
+          if (assets) await clearOcrAssets()
+          throw error
+        } finally {
+          if (assets) Object.values(assets).forEach((url) => URL.revokeObjectURL(url))
+        }
         this.summary = this.instance.getInitializationSummary()
         this.initializationDurationMs = performance.now() - startedAt
         this.emit({ state: 'ready', status: 'PaddleOCR is ready', progress: 1 })

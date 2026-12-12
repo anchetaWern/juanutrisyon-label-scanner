@@ -31,8 +31,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Skip the bundled onnxruntime WASM (27 MB): the app loads it from jsdelivr, and the
-        // runtime cache below stores it on first use. .woff is enough for fonts.
+        // Skip the bundled onnxruntime WASM (27 MB): the app loads it from jsdelivr.
+        // .woff is enough for fonts.
         globPatterns: ['**/*.{js,css,html,png,webp,woff,woff2}'],
         // The bundle includes Vuetify, OpenCV and the geometry worker.
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
@@ -40,33 +40,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // Control the first visit too, so its OCR downloads are cached without a reload.
         clientsClaim: true,
-        runtimeCaching: [
-          {
-            // Tesseract worker/core/English data and the onnxruntime WASM used by PaddleOCR.
-            urlPattern: ({ url }) => url.origin === 'https://cdn.jsdelivr.net',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'ocr-runtime-jsdelivr',
-              cacheableResponse: { statuses: [200] },
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 180 },
-            },
-          },
-          {
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('.wasm'),
-            handler: 'CacheFirst',
-            options: { cacheName: 'ocr-runtime-wasm', expiration: { maxEntries: 4 } },
-          },
-          {
-            // PaddleOCR detection/recognition model archives.
-            urlPattern: ({ url }) => url.origin === 'https://paddle-model-ecology.bj.bcebos.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'ocr-models-paddle',
-              cacheableResponse: { statuses: [200] },
-              expiration: { maxEntries: 6, maxAgeSeconds: 60 * 60 * 24 * 180 },
-            },
-          },
-        ],
+        // The label reader's models and runtime are cached by src/services/ocr/ocrAssets.ts.
       },
     }),
   ],

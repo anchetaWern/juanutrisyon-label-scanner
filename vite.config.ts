@@ -38,6 +38,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        // The icon font CSS adds ?v=…, which would otherwise miss the precache when offline.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
         // Control the first visit too, so its OCR downloads are cached without a reload.
         clientsClaim: true,
         // The label reader's models and runtime are cached by src/services/ocr/ocrAssets.ts.

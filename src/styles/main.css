@@ -95,6 +95,7 @@ html, body { overflow-x: clip; }
   .assessment-section { padding: 20px; }
   .assessment-intro { text-align: left; margin-top: 8px; }
   .upload-section { padding: 26px 20px; }
+  .assessment-review-grid { grid-template-columns: minmax(0, 1fr); }
   .assessment-review-grid .assessment-photo { position: static; }
   .assessment-photo img { max-height: 380px; }
   .editor-serving-fields { grid-template-columns: minmax(0, 1fr); }

@@ -119,6 +119,14 @@ describe('Paddle OCR adapter', () => {
     expect(disposeMock).toHaveBeenCalledOnce()
   })
 
+  it('disposes an engine that is terminated while still loading', async () => {
+    const engine = new PaddleOcrEngine(PADDLE_OCR_CONFIGS.v6Tiny)
+    const loading = engine.initialize()
+    await engine.terminate()
+    await loading
+    expect(disposeMock).toHaveBeenCalledOnce()
+  })
+
   it('applies experimental settings through the production path and retains raw recognition text', async () => {
     const preprocessing = { ...PRODUCTION_PREPROCESSING_CONFIG, id: 'test-color', mode: 'original' as const }
     const prediction = { textDetBoxThresh: 0.45 }

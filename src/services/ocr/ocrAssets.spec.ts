@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadOcrAssets, OCR_ASSETS } from './ocrAssets'
+import { loadOcrAssets, lowerOrtMemoryCeiling, OCR_ASSETS } from './ocrAssets'
 
 const assets = Object.values(OCR_ASSETS)
 
@@ -26,6 +26,22 @@ describe('OCR assets', () => {
     expect(library).toContain(OCR_ASSETS.detection.url)
     expect(library).toContain(OCR_ASSETS.recognition.url)
     expect(library).toContain(OCR_ASSETS.wasm.url.replace(/[^/]+$/, ''))
+  })
+
+  it('retries smaller memory reservations when the browser refuses a large one', () => {
+    const tried: number[] = []
+    const script = lowerOrtMemoryCeiling('return new WebAssembly.Memory({initial:256,maximum:65536,shared:!0})')
+    const run = (limit: number) => new Function('WebAssembly', script)({
+      Memory: class {
+        constructor({ maximum }: { maximum: number }) {
+          tried.push(maximum)
+          if (maximum > limit) throw new RangeError('Out of memory')
+        }
+      },
+    })
+    run(16384)
+    expect(tried).toEqual([65536, 32768, 16384])
+    expect(() => run(0)).toThrow('Out of memory')
   })
 
   it('reports rising progress up to 100% and caches every file', async () => {

@@ -17,6 +17,18 @@ export const OCR_ASSETS = {
   recognition: { url: `${MODELS}/PP-OCRv6_tiny_rec_onnx_infer.tar`, size: 4_526_080, type: 'application/x-tar' },
 } as const
 
+const ORT_MEMORY = 'new WebAssembly.Memory({initial:256,maximum:65536,shared:!0})'
+
+/**
+ * onnxruntime reserves room to grow to 4 GB, which phones (notably iOS Safari) can refuse
+ * with "RangeError: Out of memory". Retry with 2 GB, 1 GB, then 512 MB.
+ */
+export function lowerOrtMemoryCeiling(script: string): string {
+  return script.replace(ORT_MEMORY, '(()=>{for(let p=65536;;p/=2){try{'
+    + 'return new WebAssembly.Memory({initial:256,maximum:p,shared:!0})'
+    + '}catch(e){if(p<=8192)throw e}}})()')
+}
+
 export type OcrAssetName = keyof typeof OCR_ASSETS
 export type OcrAssetUrls = Record<OcrAssetName, string>
 
@@ -73,7 +85,10 @@ export async function loadOcrAssets(onProgress: (fraction: number) => void): Pro
     if (!current.has(request.url)) await cache?.delete(request)
   }
 
-  return Object.fromEntries(entries.map(([name], index) => [name, URL.createObjectURL(blobs[index]!)])) as OcrAssetUrls
+  // Patched after caching, so files cached by an earlier version are covered too.
+  const script = new Blob([lowerOrtMemoryCeiling(await blobs[0]!.text())], { type: OCR_ASSETS.mjs.type })
+  return Object.fromEntries(entries.map(([name], index) =>
+    [name, URL.createObjectURL(name === 'mjs' ? script : blobs[index]!)])) as OcrAssetUrls
 }
 
 export async function clearOcrAssets(): Promise<void> {

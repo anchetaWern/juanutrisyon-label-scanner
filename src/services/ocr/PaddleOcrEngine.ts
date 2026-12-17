@@ -216,6 +216,8 @@ export class PaddleOcrEngine implements NutritionLabelOcrEngine {
   }
 
   async terminate(): Promise<void> {
+    // Leaving mid-load would otherwise strand a worker and its memory.
+    await this.initialization?.catch(() => {})
     if (this.instance) await this.instance.dispose()
     this.instance = null
     this.summary = null
